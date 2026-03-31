@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Cricket Tournaments</title>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <style>
+        /* ELITE DARK THEME CSS */
+        :root {
+            --bg-color: #0b0c10;
+            --card-bg: #1f2833;
+            --primary-accent: #d4af37; /* Premium Gold Vibe */
+            --secondary-accent: #c5a028;
+            --text-main: #c5c6c7;
+            --live-red: #ff3b30;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            background-color: #000;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid var(--primary-accent);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+            color: var(--primary-accent);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            border-left: 4px solid var(--primary-accent);
+        }
+
+        .btn {
+            background: var(--primary-accent);
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            background: var(--secondary-accent);
+            box-shadow: 0 0 10px var(--primary-accent);
+        }
+
+        .live-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            background-color: var(--live-red);
+            border-radius: 50%;
+            margin-right: 10px;
+            animation: blink 1.2s infinite;
+        }
+
+        @keyframes blink {
+            0% { opacity: 1; box-shadow: 0 0 5px var(--live-red); }
+            50% { opacity: 0.3; box-shadow: 0 0 0px var(--live-red); }
+            100% { opacity: 1; box-shadow: 0 0 5px var(--live-red); }
+        }
+
+        .score-display {
+            font-size: 3em;
+            font-weight: bold;
+            color: #fff;
+            margin: 10px 0;
+        }
+
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🏏 Elite Tournaments</h1>
+        <button class="btn" id="loginBtn">Login</button>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2><span class="live-indicator"></span>Live Match</h2>
+            <h3 id="teamsDisplay">Waiting for Match...</h3>
+            <div class="score-display" id="scoreDisplay">0/0</div>
+            <p id="oversDisplay" style="font-size: 1.2em; color: var(--primary-accent);">Overs: 0.0</p>
+        </div>
+
+        <h2>Premium Tournaments</h2>
+        <div id="tournamentsList">
+            <div class="card flex-between">
+                <div>
+                    <h3>Elite Pro League - Season 1</h3>
+                    <p>Entry Fee: ₹500 | Winning Pool: ₹50,000</p>
+                </div>
+                <button class="btn" onclick="joinTournament('tournament_123', 500)">Join Now</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, doc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        // 🔥 TERA FIREBASE CONFIG YAHAN DAAL
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // Optional: Anonymous Login just for testing
+        document.getElementById('loginBtn').addEventListener('click', () => {
+            signInAnonymously(auth).then(() => alert("Logged in as Elite Member!")).catch(console.error);
+        });
+
+        // 📡 REAL-TIME SCORE LISTENER
+        // 'live_match' naam ka ek document Firestore > 'matches' collection mein hona chahiye
+        const liveMatchRef = doc(db, "matches", "live_match");
+        
+        onSnapshot(liveMatchRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                document.getElementById('teamsDisplay').innerText = `${data.team1} vs ${data.team2}`;
+                document.getElementById('scoreDisplay').innerText = `${data.runs}/${data.wickets}`;
+                document.getElementById('oversDisplay').innerText = `Overs: ${data.overs}`;
+            }
+        });
+
+        // 💳 RAZORPAY PAYMENT LOGIC (Window object pe attach kiya taaki HTML button access kar sake)
+        window.joinTournament = async function(tournamentId, fee) {
+            // Note: In production, call your Node.js backend to get Order ID
+            // Example: const orderRes = await fetch('http://localhost:3000/api/create-order'...);
+            
+            // Dummy options for UI testing without backend running
+            const options = {
+                "key": "YOUR_RAZORPAY_TEST_KEY", // TERA RAZORPAY KEY
+                "amount": fee * 100, // Paise mein
+                "currency": "INR",
+                "name": "Elite Cricket Tournaments",
+                "description": "Premium Entry",
+                "theme": {
+                    "color": "#d4af37" // Elite Gold
+                },
+                "handler": async function (response) {
+                    alert("Payment Success! ID: " + response.razorpay_payment_id);
+                    // Payment success ke baad Firestore me entry save karo
+                    try {
+                        await addDoc(collection(db, "payments"), {
+                            userId: auth.currentUser ? auth.currentUser.uid : "guest",
+                            tournamentId: tournamentId,
+                            amount: fee,
+                            paymentId: response.razorpay_payment_id,
+                            status: "Success",
+                            date: new Date()
+                        });
+                        alert("Tournament Registration Confirmed!");
+                    } catch (e) {
+                        console.error("Error saving payment to db:", e);
+                    }
+                }
+            };
+            const rzp = new Razorpay(options);
+            rzp.open();
+        }
+    </script>
+</body>
+</html>
